@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gestão Pro Elite - Fechamento Inteligente</title>
+    <style>
+        :root {
+            --primary: #4834d4; --accent: #22a6b3; --success: #00d2d3;
+            --danger: #ff4757; --warning: #ffda79; --bg: #0a0e12; --card-bg: #161d24;
+            --text-blue: #70a1ff; --text-main: #f1f2f6; --border: #2f3542;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg); color: var(--text-main); margin: 0; padding: 0; overflow-x: hidden; }
+        .container { width: 100%; max-width: 480px; min-height: 100vh; padding: 20px; margin: 0 auto; }
+
+        .view { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9); width: 92%; max-width: 420px; max-height: 85vh; background: var(--card-bg); border-radius: 28px; z-index: 1000; padding: 20px; border: 1px solid var(--border); box-shadow: 0 20px 50px rgba(0,0,0,0.8); overflow-y: auto; opacity: 0; transition: 0.3s ease; }
+        .view.active { display: block; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 900; }
+
+        .header-main { text-align: center; margin: 20px 0 30px; }
+        .header-main h1 { margin: 0; font-size: 2rem; color: var(--text-blue); font-weight: 900; text-transform: uppercase; }
+        
+        .goal-card { background: linear-gradient(135deg, #161d24 0%, #1e272e 100%); border-radius: 22px; padding: 20px; margin-bottom: 25px; border: 1px solid var(--border); cursor: pointer; }
+        .goal-header { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 800; color: var(--accent); margin-bottom: 10px; }
+        .goal-current { color: var(--success); font-size: 1.6rem; font-weight: 900; display: block; }
+        .goal-remaining { color: var(--warning); font-size: 0.75rem; font-weight: 700; display: block; margin-top: 5px; text-transform: uppercase; }
+        .progress-container { background: var(--bg); height: 10px; border-radius: 10px; margin-top: 12px; border: 1px solid var(--border); overflow: hidden; }
+        .progress-bar { background: linear-gradient(90deg, var(--primary), var(--success)); height: 100%; width: 0%; transition: width 0.8s ease; }
+
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .menu-item { background: var(--card-bg); border-radius: 24px; padding: 25px; display: flex; flex-direction: column; align-items: center; border: 1px solid var(--border); cursor: pointer; transition: 0.2s; }
+        .menu-item span { font-weight: 800; font-size: 0.7rem; color: var(--text-blue); text-transform: uppercase; margin-top: 10px; }
+        .icon { font-size: 1.5rem; }
+
+        .header-view { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .header-view h2 { margin: 0; font-size: 1rem; color: var(--text-blue); text-transform: uppercase; }
+        .btn-close { background: var(--bg); border: 1px solid var(--border); color: var(--danger); width: 32px; height: 32px; border-radius: 50%; font-weight: 900; cursor: pointer; }
+
+        .card { background: var(--bg); border-radius: 18px; padding: 15px; margin-bottom: 12px; border: 1px solid var(--border); }
+        input { background: var(--bg); color: white; border: 1px solid var(--border); width: 100%; padding: 12px; border-radius: 12px; margin-bottom: 10px; font-size: 1rem; outline: none; }
+        label { display: block; font-size: 0.65rem; font-weight: 700; color: var(--text-blue); margin-bottom: 5px; text-transform: uppercase; }
+
+        .card-venda { display: flex; justify-content: space-between; align-items: center; background: var(--bg); padding: 10px 15px; border-radius: 15px; margin-bottom: 8px; border: 1px solid var(--border); }
+        .qty-controls { display: flex; align-items: center; background: var(--card-bg); border-radius: 8px; padding: 2px; border: 1px solid var(--border); }
+        .btn-qty { border: none; background: transparent; color: var(--text-blue); width: 30px; height: 30px; font-weight: 900; cursor: pointer; font-size: 1.2rem; }
+        .input-qty { width: 45px; text-align: center; border: none; background: transparent; color: white; margin: 0; padding: 0; font-size: 1rem; font-weight: 700; }
+
+        .btn-action { background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; border: none; width: 100%; padding: 16px; border-radius: 16px; font-weight: 800; cursor: pointer; text-transform: uppercase; margin-top: 10px; }
+        .btn-del { color: var(--danger); background: transparent; border: 1px solid var(--danger); padding: 4px 8px; border-radius: 6px; font-size: 0.6rem; font-weight: 800; cursor: pointer; }
+        .btn-edit { color: var(--warning); background: transparent; border: 1px solid var(--warning); padding: 4px 8px; border-radius: 6px; font-size: 0.6rem; font-weight: 800; cursor: pointer; margin-right: 5px; }
+
+        .footer-pop { position: sticky; bottom: -20px; background: var(--card-bg); padding: 15px 0; border-top: 1px solid var(--border); margin-top: 15px; }
+        .detail-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.85rem; }
+        .total-highlight { color: var(--text-blue); font-weight: 900; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; font-size: 1rem; }
+        
+        .divider { border-top: 1px dashed var(--border); margin: 10px 0; padding-top: 10px; }
+        .text-neg { color: #ff4757; }
+        .text-pos { color: #00d2d3; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay" onclick="closePop()"></div>
+
+    <div class="container">
+        <div class="header-main"><h1>Gestão Pro</h1></div>
+        
+        <div class="goal-card" onclick="showPop('view-config')">
+            <div class="goal-header"><span>PROGRESSO TOTAL</span><span id="goal-percent">0%</span></div>
+            <span id="goal-reached" class="goal-current">R$ 0,00</span>
+            <span id="goal-missing" class="goal-remaining">Carregando meta...</span>
+            <div class="progress-container"><div id="goal-bar" class="progress-bar"></div></div>
+        </div>
+
+        <div class="menu-grid">
+            <div class="menu-item" onclick="showPop('view-vendas')"><span class="icon">🛒</span><span>Vendas</span></div>
+            <div class="menu-item" onclick="showPop('view-hist')"><span class="icon">🕒</span><span>Histórico</span></div>
+            <div class="menu-item" onclick="showPop('view-relatorios')"><span class="icon">📊</span><span>Relatórios</span></div>
+            <div class="menu-item" onclick="showPop('view-config')"><span class="icon">⚙️</span><span>Ajustes</span></div>
+            <div class="menu-item" style="grid-column: span 2; flex-direction: row; gap: 15px;" onclick="showPop('view-gerenciar')">
+                <span class="icon">📦</span><span>Gestão de Estoque</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-vendas" class="view">
+        <div class="header-view"><h2>Nova Venda</h2><button class="btn-close" onclick="closePop()">✕</button></div>
+        <div id="app-list"></div>
+        <div class="footer-pop">
+            <div class="detail-row"><span>Subtotal Estimado:</span><b id="venda-preview">R$ 0,00</b></div>
+            <button class="btn-action" onclick="irParaFechamento()">Ir para Pagamento</button>
+        </div>
+    </div>
+
+    <div id="view-pagamento" class="view">
+        <div class="header-view"><h2 id="pag-title">Pagamento</h2><button class="btn-close" onclick="closePop()">✕</button></div>
+        <div class="card">
+            <label>Dinheiro</label><input type="number" id="in-din" oninput="recalcPagamento()" placeholder="0.00">
+            <label>Pix</label><input type="number" id="in-pix" oninput="recalcPagamento()" placeholder="0.00">
+            <label>Débito</label><input type="number" id="in-deb" oninput="recalcPagamento()" placeholder="0.00">
+            <label>Crédito</label><input type="number" id="in-cre" oninput="recalcPagamento()" placeholder="0.00">
+        </div>
+        <div id="resumo-pagamento" class="card"></div>
+        <button class="btn-action" id="btn-confirm-venda" onclick="salvarVenda()">Gravar Registro</button>
+    </div>
+
+    <div id="view-gerenciar" class="view">
+        <div class="header-view"><h2>Estoque</h2><button class="btn-close" onclick="closePop()">✕</button></div>
+        <div class="card">
+            <label>Novo Produto</label>
+            <input type="text" id="p-nome" placeholder="Nome">
+            <input type="number" id="p-venda" placeholder="Preço Venda R$">
+            <input type="number" id="p-custo" placeholder="Preço Custo R$">
+            <button class="btn-action" onclick="adicionarProduto()">Cadastrar</button>
+        </div>
+        <div id="render-manage-list"></div>
+    </div>
+
+    <div id="view-hist" class="view">
+        <div class="header-view"><h2>Histórico</h2><button class="btn-close" onclick="closePop()">✕</button></div>
+        <div id="render-hist"></div>
+    </div>
+
+    <div id="view-config" class="view">
+        <div class="header-view"><h2>Ajustes</h2><button class="btn-close" onclick="closePop()">✕</button></div>
+        <label>Meta Mensal</label><input type="number" id="c-meta">
+        <label>Taxa Débito %</label><input type="number" id="c-db">
+        <label>Taxa Crédito %</label><input type="number" id="c-cr">
+        <label>Taxa NF %</label><input type="number" id="c-nf">
+        <button class="btn-action" onclick="salvarAjustes()">Salvar</button>
+    </div>
+
+    <div id="view-relatorios" class="view">
+        <div class="header-view"><h2>Relatórios</h2><button class="btn-close" onclick="closePop()">✕</button></div>
+        <div id="render-relatorio" class="card" style="display:none"></div>
+        <button class="btn-action" style="background:var(--primary)" onclick="gerarRelatorioFinanceiro()">💰 Financeiro</button>
+        <button class="btn-action" style="background:var(--accent)" onclick="gerarRelatorioEstoque()">📦 Estoque</button>
+    </div>
+
+    <script>
+        let PRODS = JSON.parse(localStorage.getItem('gp_prods')) || [];
+        let TAXAS = JSON.parse(localStorage.getItem('gp_tx')) || { d: 1.99, c: 3.99, nf: 0, meta: 1000 };
+        let HIST = JSON.parse(localStorage.getItem('gp_hist')) || [];
+        let CARRINHO = {};
+        let EDIT_ID = null;
+
+        const fmt = (v) => v.toLocaleString('pt-BR', {minimumFractionDigits: 2, style: 'currency', currency: 'BRL'});
+
+        function showPop(id) {
+            document.getElementById('overlay').style.display = 'block';
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            
+            if(id === 'view-vendas') renderPDV();
+            if(id === 'view-gerenciar') renderGerenciamento();
+            if(id === 'view-hist') renderHistorico();
+            if(id === 'view-config') carregarConfig();
+        }
+
+        function closePop() {
+            document.getElementById('overlay').style.display = 'none';
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            EDIT_ID = null;
+            atualizarMeta();
+        }
+
+        function renderGerenciamento() {
+            const c = document.getElementById('render-manage-list'); c.innerHTML = '';
+            PRODS.forEach((p, i) => {
+                c.innerHTML += `<div class="card">
+                    <div style="display:flex; justify-content:space-between"><b>${p.nome}</b><button class="btn-del" onclick="removerProduto(${i})">X</button></div>
+                    <small>V: ${fmt(p.venda)} | C: ${fmt(p.custo)}</small>
+                </div>`;
+            });
+        }
+
+        function adicionarProduto() {
+            const n = document.getElementById('p-nome').value, v = parseFloat(document.getElementById('p-venda').value), c = parseFloat(document.getElementById('p-custo').value);
+            if(n && v) { PRODS.push({id: Date.now(), nome: n, venda: v, custo: c||0}); localStorage.setItem('gp_prods', JSON.stringify(PRODS)); renderGerenciamento(); }
+            document.getElementById('p-nome').value = ''; document.getElementById('p-venda').value = ''; document.getElementById('p-custo').value = '';
+        }
+
+        function removerProduto(i) { PRODS.splice(i,1); localStorage.setItem('gp_prods', JSON.stringify(PRODS)); renderGerenciamento(); }
+
+        function renderPDV() {
+            const c = document.getElementById('app-list'); c.innerHTML = '';
+            PRODS.forEach(p => {
+                const q = CARRINHO[p.id] || 0;
+                c.innerHTML += `<div class="card-venda">
+                    <div><b>${p.nome}</b><small>${fmt(p.venda)}</small></div>
+                    <div class="qty-controls">
+                        <button class="btn-qty" onclick="changeQty(${p.id}, -1)">-</button>
+                        <input type="number" class="input-qty" value="${q}" onchange="setQty(${p.id}, this.value)">
+                        <button class="btn-qty" onclick="changeQty(${p.id}, 1)">+</button>
+                    </div>
+                </div>`;
+            });
+            recalcTotal();
+        }
+
+        function changeQty(id, d) { CARRINHO[id] = Math.max(0, (CARRINHO[id] || 0) + d); renderPDV(); }
+        function setQty(id, val) { CARRINHO[id] = Math.max(0, parseInt(val) || 0); recalcTotal(); }
+        
+        function recalcTotal() {
+            let t = PRODS.reduce((acc, p) => acc + ((CARRINHO[p.id]||0) * p.venda), 0);
+            document.getElementById('venda-preview').innerText = fmt(t);
+            return t;
+        }
+
+        function irParaFechamento() { 
+            if(recalcTotal() <= 0) return alert("Carrinho vazio"); 
+            document.getElementById('pag-title').innerText = "Pagamento";
+            showPop('view-pagamento'); 
+            recalcPagamento(); 
+        }
+
+        function recalcPagamento() {
+            let custoCMV = 0, vendaEstimada = 0;
+            let refItens = EDIT_ID ? HIST.find(h => h.id === EDIT_ID).itens : CARRINHO;
+
+            PRODS.forEach(p => { 
+                const q = refItens[p.id] || 0; 
+                vendaEstimada += q * p.venda; 
+                custoCMV += q * p.custo; 
+            });
+
+            const d = parseFloat(document.getElementById('in-din').value)||0;
+            const px = parseFloat(document.getElementById('in-pix').value)||0;
+            const db = parseFloat(document.getElementById('in-deb').value)||0;
+            const cr = parseFloat(document.getElementById('in-cre').value)||0;
+            
+            const vendaRealizada = d + px + db + cr;
+            const diferenca = vendaRealizada - vendaEstimada; 
+            
+            // Separação das Taxas
+            const custoCartao = (db * (TAXAS.d/100)) + (cr * (TAXAS.c/100));
+            const custoImposto = (vendaRealizada * (TAXAS.nf/100));
+            const totalTaxas = custoCartao + custoImposto;
+
+            const lucroFinal = (vendaRealizada - totalTaxas) - custoCMV;
+
+            const resDiv = document.getElementById('resumo-pagamento');
+            resDiv.innerHTML = `
+                <div class="detail-row"><span>Total Recebido:</span><b style="color:var(--text-blue)">${fmt(vendaRealizada)}</b></div>
+                
+                <div class="divider">
+                    <div class="detail-row"><span>(-) Custo Produtos (CMV):</span><b class="text-neg">${fmt(custoCMV)}</b></div>
+                    <div class="detail-row"><span>(-) Taxas Operacionais:</span><b class="text-neg">${fmt(totalTaxas)}</b></div>
+                </div>
+
+                <div class="detail-row">
+                    <span>${diferenca >= 0 ? 'Excedente/Troco:' : 'Faltou:'}</span>
+                    <b class="${diferenca >= 0 ? 'text-pos' : 'text-neg'}">${fmt(Math.abs(diferenca))}</b>
+                </div>
+
+                <div class="detail-row total-highlight">
+                    <span>LUCRO LÍQUIDO:</span>
+                    <b class="${lucroFinal >= 0 ? 'text-pos' : 'text-neg'}">${fmt(lucroFinal)}</b>
+                </div>
+            `;
+            return { total: vendaRealizada, lucro: lucroFinal, pags: {d, px, db, cr} };
+        }
+
+        function salvarVenda() {
+            const res = recalcPagamento();
+            if(res.total <= 0 && !confirm("Salvar venda zerada?")) return;
+
+            if(EDIT_ID) {
+                const index = HIST.findIndex(h => h.id === EDIT_ID);
+                HIST[index] = { ...HIST[index], total: res.total, lucro: res.lucro, pags: res.pags };
+            } else {
+                HIST.unshift({ id: Date.now(), data: new Date().toLocaleString('pt-BR'), total: res.total, lucro: res.lucro, itens: {...CARRINHO}, pags: res.pags });
+                CARRINHO = {};
+            }
+            localStorage.setItem('gp_hist', JSON.stringify(HIST));
+            document.querySelectorAll('#view-pagamento input').forEach(i => i.value = '');
+            closePop();
+        }
+
+        function renderHistorico() {
+            const c = document.getElementById('render-hist'); c.innerHTML = '';
+            if(!HIST.length) c.innerHTML = '<center style="opacity:0.5; padding: 20px;">Nenhum registro</center>';
+            HIST.forEach((h, i) => {
+                c.innerHTML += `
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between">
+                        <small>${h.data}</small>
+                        <div><button class="btn-edit" onclick="editarVenda(${h.id})">Editar</button><button class="btn-del" onclick="removerHist(${i})">X</button></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; margin-top:10px">
+                        <b>${fmt(h.total)}</b>
+                        <span class="${h.lucro >= 0 ? 'text-pos' : 'text-neg'}">${h.lucro >= 0 ? '+' : ''}${fmt(h.lucro)}</span>
+                    </div>
+                </div>`;
+            });
+        }
+
+        function editarVenda(id) {
+            const venda = HIST.find(h => h.id === id);
+            EDIT_ID = id;
+            document.getElementById('pag-title').innerText = "Editar Venda";
+            showPop('view-pagamento');
+            document.getElementById('in-din').value = venda.pags?.d || 0;
+            document.getElementById('in-pix').value = venda.pags?.px || 0;
+            document.getElementById('in-deb').value = venda.pags?.db || 0;
+            document.getElementById('in-cre').value = venda.pags?.cr || 0;
+            recalcPagamento();
+        }
+
+        function removerHist(i) { if(confirm("Excluir definitivamente?")) { HIST.splice(i,1); localStorage.setItem('gp_hist', JSON.stringify(HIST)); renderHistorico(); } }
+
+        function carregarConfig() {
+            document.getElementById('c-db').value = TAXAS.d; document.getElementById('c-cr').value = TAXAS.c;
+            document.getElementById('c-nf').value = TAXAS.nf; document.getElementById('c-meta').value = TAXAS.meta;
+        }
+
+        function salvarAjustes() {
+            TAXAS.d = parseFloat(document.getElementById('c-db').value) || 0;
+            TAXAS.c = parseFloat(document.getElementById('c-cr').value) || 0;
+            TAXAS.nf = parseFloat(document.getElementById('c-nf').value) || 0;
+            TAXAS.meta = parseFloat(document.getElementById('c-meta').value) || 0;
+            localStorage.setItem('gp_tx', JSON.stringify(TAXAS));
+            closePop();
+        }
+
+        function atualizarMeta() {
+            let totalVendas = HIST.reduce((acc, h) => acc + h.total, 0);
+            let meta = TAXAS.meta || 1;
+            let perc = Math.min((totalVendas / meta) * 100, 100);
+            let faltam = Math.max(0, meta - totalVendas);
+            
+            document.getElementById('goal-reached').innerText = fmt(totalVendas);
+            document.getElementById('goal-percent').innerText = `${Math.floor(perc)}%`;
+            document.getElementById('goal-bar').style.width = `${perc}%`;
+            document.getElementById('goal-missing').innerText = faltam > 0 ? `Faltam ${fmt(faltam)} para a meta` : "Meta batida! 🚀";
+        }
+
+        function gerarRelatorioFinanceiro() {
+            const r = document.getElementById('render-relatorio'); r.style.display='block';
+            let tV=0, tL=0; HIST.forEach(h => { tV+=h.total; tL+=h.lucro; });
+            r.innerHTML = `<h3>Financeiro</h3>
+                <div class="detail-row"><span>Total Bruto</span><b>${fmt(tV)}</b></div>
+                <div class="detail-row"><span>Lucro Real</span><b class="text-pos">${fmt(tL)}</b></div>
+                <div class="detail-row"><span>Margem Média</span><b>${tV > 0 ? ((tL/tV)*100).toFixed(1) : 0}%</b></div>`;
+        }
+
+        function gerarRelatorioEstoque() {
+            const r = document.getElementById('render-relatorio'); r.style.display='block';
+            const bal = {}; HIST.forEach(v => { if(v.itens) for(let id in v.itens) bal[id] = (bal[id]||0) + v.itens[id]; });
+            let htm = '<b>Volume de Saídas:</b><br><br>'; 
+            PRODS.forEach(p => {
+                if(bal[p.id]) htm += `<div class="detail-row"><span>${p.nome}</span><b>${bal[p.id]} un</b></div>`;
+            });
+            r.innerHTML = htm || 'Sem vendas registradas.';
+        }
+
+        atualizarMeta();
+    </script>
+</body>
+</html>
